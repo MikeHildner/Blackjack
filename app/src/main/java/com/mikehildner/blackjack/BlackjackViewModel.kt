@@ -15,6 +15,7 @@ import com.mikehildner.blackjack.engine.CellRecord
 import com.mikehildner.blackjack.engine.Composition
 import com.mikehildner.blackjack.engine.CountTracker
 import com.mikehildner.blackjack.engine.DealSequence
+import com.mikehildner.blackjack.engine.DrillFocus
 import com.mikehildner.blackjack.engine.Game
 import com.mikehildner.blackjack.engine.Hand
 import com.mikehildner.blackjack.engine.HiLo
@@ -107,6 +108,9 @@ class BlackjackViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var playOut: Boolean by mutableStateOf(prefs.playOut)
         private set
+    /** Which part of the chart the drill draws from. */
+    var drillFocus: DrillFocus by mutableStateOf(DrillFocus.entries.firstOrNull { it.name == prefs.drillFocus } ?: DrillFocus.EVERYTHING)
+        private set
     var practiceCorrect: Int by mutableIntStateOf(0)
         private set
     var practiceTotal: Int by mutableIntStateOf(0)
@@ -142,6 +146,13 @@ class BlackjackViewModel(app: Application) : AndroidViewModel(app) {
     /** Bet within limits and bankroll covering both the bet and the ante. */
     val canDeal: Boolean
         get() = !isAnimating && round.phase == Phase.BETTING && bet in rules.minBet..rules.maxBet && bet + rules.anteFor(bet) <= bankroll
+
+    /** How many cells the Misses drill currently has to work on. */
+    val openMissCount: Int
+        get() {
+            weakSpotsVersion // dependency for recomposition
+            return weakSpots.openMisses(pendingRules ?: parkedTableGame?.rules ?: rules).size
+        }
 
     /** The record for the cell being practised, refreshed after each grading. */
     val practiceCellRecord: CellRecord?
@@ -333,12 +344,21 @@ class BlackjackViewModel(app: Application) : AndroidViewModel(app) {
         prefs.playOut = on
     }
 
+    /** Change what the drill draws from, and deal from the new pool straight away. */
+    fun chooseDrillFocus(focus: DrillFocus) {
+        if (focus == drillFocus || isAnimating) return
+        drillFocus = focus
+        prefs.drillFocus = focus.name
+        if (practice) practiceNext()
+    }
+
     /** Deal the next practice situation: a forced cell if one was requested, else a weighted pick. */
     fun practiceNext() {
         if (!practice || isAnimating) return
         val tableRules = parkedTableGame?.rules ?: rules
         val practiceRules = pendingRules ?: tableRules
-        val key = forcedNextCell?.takeIf { it.variant == practiceRules.variant } ?: weakSpots.pick(practiceRules, practiceRandom)
+        val key = forcedNextCell?.takeIf { it.variant == practiceRules.variant }
+            ?: weakSpots.pick(practiceRules, practiceRandom, drillFocus, avoid = practiceKey)
         forcedNextCell = null
         practiceKey = key
         practiceAwaitingNext = false

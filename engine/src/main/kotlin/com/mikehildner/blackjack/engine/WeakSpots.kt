@@ -43,6 +43,18 @@ data class CellRecord(
 }
 
 /**
+ * What a practice drill draws from: the whole chart, one section of it, or
+ * only the cells you have missed and not yet put right.
+ */
+enum class DrillFocus(val label: String, val section: BasicStrategy.Section?) {
+    EVERYTHING("All", null),
+    SOFT("Soft", BasicStrategy.Section.SOFT),
+    PAIRS("Pairs", BasicStrategy.Section.PAIRS),
+    HARD("Hard", BasicStrategy.Section.HARD),
+    MISSES("Misses", null),
+}
+
+/**
  * Your personal record against the strategy chart, and the sampler that turns
  * it into practice situations.
  *
@@ -94,6 +106,26 @@ class WeakSpots(initial: Map<CellKey, CellRecord> = emptyMap()) {
         }
     }
 
+    /**
+     * The cells a drill with this [focus] draws from. A section focus narrows
+     * the pool to that part of the chart. [DrillFocus.MISSES] narrows it to
+     * [openMisses], and falls back to the whole pool when there are none so
+     * the drill never runs dry.
+     */
+    fun pool(rules: Rules, focus: DrillFocus): List<CellKey> = when (focus) {
+        DrillFocus.EVERYTHING -> pool(rules)
+        DrillFocus.MISSES -> openMisses(rules).ifEmpty { pool(rules) }
+        else -> pool(rules).filter { it.section == focus.section }
+    }
+
+    /**
+     * Drillable cells you have missed and not yet put right. A miss stays open
+     * until enough correct answers have decayed it below [MISS_OPEN]: about
+     * four in a row after a single miss, more after repeated ones.
+     */
+    fun openMisses(rules: Rules): List<CellKey> =
+        pool(rules).filter { (records[it]?.recentMisses ?: 0.0) >= MISS_OPEN }
+
     fun weight(key: CellKey, rules: Rules): Double {
         val r = records[key]
         val rarity = when (key.section) {
@@ -104,9 +136,14 @@ class WeakSpots(initial: Map<CellKey, CellRecord> = emptyMap()) {
         return difficulty(key, rules) + MISS_WEIGHT * (r?.recentMisses ?: 0.0) + (if (r == null) UNSEEN_BONUS else 0.0) + rarity
     }
 
-    /** Weighted random pick from the pool. */
-    fun pick(rules: Rules, random: Random): CellKey {
-        val pool = pool(rules)
+    /**
+     * Weighted random pick from the pool for [focus]. [avoid] is the cell just
+     * drilled: it is left out so the same situation is not dealt twice running,
+     * unless it is the only one there is.
+     */
+    fun pick(rules: Rules, random: Random, focus: DrillFocus = DrillFocus.EVERYTHING, avoid: CellKey? = null): CellKey {
+        val candidates = pool(rules, focus)
+        val pool = candidates.filter { it != avoid }.ifEmpty { candidates }
         val weights = pool.map { weight(it, rules) }
         var roll = random.nextDouble() * weights.sum()
         for (i in pool.indices) {
@@ -156,6 +193,9 @@ class WeakSpots(initial: Map<CellKey, CellRecord> = emptyMap()) {
         const val MISS_WEIGHT = 4.0
         const val UNSEEN_BONUS = 1.5
         const val AUTOPILOT_FACTOR = 0.3
+
+        /** A cell counts as an open miss while its decayed miss score is at least this. */
+        const val MISS_OPEN = 0.5
 
         fun parse(text: String): WeakSpots {
             val map = HashMap<CellKey, CellRecord>()

@@ -3,6 +3,7 @@ package com.mikehildner.blackjack.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,6 +40,7 @@ import com.mikehildner.blackjack.CoachMode
 import com.mikehildner.blackjack.engine.Action
 import com.mikehildner.blackjack.engine.ActionValue
 import com.mikehildner.blackjack.engine.CountTracker
+import com.mikehildner.blackjack.engine.DrillFocus
 import com.mikehildner.blackjack.engine.Hand
 import com.mikehildner.blackjack.engine.HandResult
 import com.mikehildner.blackjack.engine.Outcome
@@ -98,24 +100,57 @@ fun TableScreen(vm: BlackjackViewModel, modifier: Modifier = Modifier) {
 
 // ------------------------------------------------------------------ status
 
-/** Play or Practice, and the practice "play hands out" switch. */
+/** Play or Practice, and in practice the "play hands out" switch and what the drill draws from. */
 @Composable
 private fun ModeBar(vm: BlackjackViewModel) {
+    Column(Modifier.fillMaxWidth().background(FeltDark)) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            FilterChip(selected = !vm.practice, onClick = { vm.enterPractice(false) }, label = { Text("Play") }, enabled = !vm.isAnimating)
+            FilterChip(selected = vm.practice, onClick = { vm.enterPractice(true) }, label = { Text("Practice") }, enabled = !vm.isAnimating)
+            if (vm.practice) {
+                Spacer(Modifier.weight(1f))
+                Text("Play hands out", fontSize = 12.sp)
+                Switch(checked = vm.playOut, onCheckedChange = vm::togglePlayOut)
+            }
+        }
+        if (vm.practice) DrillFocusRow(vm)
+    }
+}
+
+/** Which part of the chart the drill draws from. */
+@Composable
+private fun DrillFocusRow(vm: BlackjackViewModel) {
+    val misses = vm.openMissCount
     Row(
         Modifier
             .fillMaxWidth()
-            .background(FeltDark)
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FilterChip(selected = !vm.practice, onClick = { vm.enterPractice(false) }, label = { Text("Play") }, enabled = !vm.isAnimating)
-        FilterChip(selected = vm.practice, onClick = { vm.enterPractice(true) }, label = { Text("Practice") }, enabled = !vm.isAnimating)
-        if (vm.practice) {
-            Spacer(Modifier.weight(1f))
-            Text("Play hands out", fontSize = 12.sp)
-            Switch(checked = vm.playOut, onCheckedChange = vm::togglePlayOut)
+        for (focus in DrillFocus.entries) {
+            FilterChip(
+                selected = vm.drillFocus == focus,
+                onClick = { vm.chooseDrillFocus(focus) },
+                label = { Text(if (focus == DrillFocus.MISSES) "${focus.label} ($misses)" else focus.label) },
+                enabled = !vm.isAnimating,
+            )
         }
+    }
+    if (vm.drillFocus == DrillFocus.MISSES && misses == 0) {
+        Text(
+            "No open misses on record, so this is drilling everything.",
+            fontSize = 12.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 4.dp),
+        )
     }
 }
 

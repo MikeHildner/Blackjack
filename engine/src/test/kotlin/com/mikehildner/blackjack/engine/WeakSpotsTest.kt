@@ -109,6 +109,61 @@ class WeakSpotsTest {
     }
 
     @Test
+    fun `a section focus narrows the pool to that section`() {
+        val w = WeakSpots()
+        assertEquals(w.pool(rules), w.pool(rules, DrillFocus.EVERYTHING))
+        assertEquals(8 * 10, w.pool(rules, DrillFocus.SOFT).size)
+        assertEquals(10 * 10, w.pool(rules, DrillFocus.PAIRS).size)
+        assertEquals(13 * 10, w.pool(rules, DrillFocus.HARD).size)
+        assertTrue(w.pool(rules, DrillFocus.SOFT).all { it.section == BasicStrategy.Section.SOFT })
+
+        val random = Random(5)
+        repeat(300) { assertEquals(BasicStrategy.Section.PAIRS, w.pick(rules, random, DrillFocus.PAIRS).section) }
+    }
+
+    @Test
+    fun `misses focus drills open misses and falls back when there are none`() {
+        val w = WeakSpots()
+        assertTrue(w.openMisses(rules).isEmpty())
+        assertEquals(w.pool(rules), w.pool(rules, DrillFocus.MISSES), "nothing missed yet: drill everything")
+
+        w.record(hard16v10, false, 1)
+        w.record(soft18v3, true, 2)
+        // A free bet hand cannot be dealt as an opening hand, so its misses are never drilled.
+        val freeBetRules = Rules(variant = Variant.FREE_BET)
+        w.record(CellKey(Variant.FREE_BET, BasicStrategy.Section.HARD, 16, 10, freeBetHand = true), false, 3)
+        assertEquals(listOf(hard16v10), w.openMisses(rules))
+        assertEquals(listOf(hard16v10), w.pool(rules, DrillFocus.MISSES))
+        assertTrue(w.openMisses(freeBetRules).isEmpty())
+
+        // Three right in a row is not enough to close a miss; four is.
+        repeat(3) { w.record(hard16v10, true, 4) }
+        assertEquals(listOf(hard16v10), w.openMisses(rules))
+        w.record(hard16v10, true, 5)
+        assertTrue(w.openMisses(rules).isEmpty())
+        assertEquals(1, w.recordOf(hard16v10)!!.misses, "closing a miss does not erase it from the record")
+    }
+
+    @Test
+    fun `picks do not repeat the previous cell unless it is the only one`() {
+        val w = WeakSpots()
+        w.record(hard16v10, false, 1)
+        val random = Random(3)
+        // The only open miss: it has to repeat.
+        repeat(20) { assertEquals(hard16v10, w.pick(rules, random, DrillFocus.MISSES, avoid = hard16v10)) }
+
+        w.record(soft18v3, false, 2)
+        repeat(50) { assertEquals(soft18v3, w.pick(rules, random, DrillFocus.MISSES, avoid = hard16v10)) }
+
+        var previous: CellKey? = null
+        repeat(500) {
+            val next = w.pick(rules, random, DrillFocus.SOFT, avoid = previous)
+            assertFalse(next == previous, "dealt ${next.label()} twice running")
+            previous = next
+        }
+    }
+
+    @Test
     fun `cell labels read naturally`() {
         assertEquals("Hard 16 vs 10", hard16v10.label())
         assertEquals("A,7 vs 3", soft18v3.label())

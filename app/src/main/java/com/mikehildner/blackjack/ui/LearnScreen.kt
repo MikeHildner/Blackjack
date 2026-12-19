@@ -105,6 +105,8 @@ private val Topics = listOf(
 
         Practice mode on the Table tab deals you situations instead of random hands. Each one is picked by weight: cells you have missed recently come up far more often, cells you have never seen get a bonus, pairs and soft hands get a bump because real play under-serves them, and cells where the two best plays are close in expected value count as harder. The autopilot rows (hard 5 to 8, 17 and up) stay in the pool at a fraction of the weight so you cannot switch your brain off.
 
+        The row of chips under the Practice switch chooses what the situations are drawn from. All is the blend described above. Soft, Pairs and Hard keep the drill inside one section of the chart, which is the quick way to learn the soft doubles and the splits: ten minutes on one section shows you nearly every cell in it. Misses deals only cells you have got wrong and not yet put right, whether the miss happened in practice or at the table. A miss stays on that list until you have answered the cell correctly about four times in a row, and the number on the chip is how many are open. With none open it drills everything.
+
         By default practice stops at the decision: you choose, the coach grades it, the odds and explanation appear, and Next deals the next one. Turn on "Play hands out" to see the situation through to the dealer's cards and the result. Practice uses play chips that are not your bankroll and does not change your lifetime statistics.
         """.trimIndent(),
     ),

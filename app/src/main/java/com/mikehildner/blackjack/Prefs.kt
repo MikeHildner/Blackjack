@@ -134,6 +134,11 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("playOut", false)
         set(value) = sp.edit { putBoolean("playOut", value) }
 
+    /** Practice mode: which part of the chart the drill draws from (a DrillFocus name). */
+    var drillFocus: String
+        get() = sp.getString("drillFocus", "") ?: ""
+        set(value) = sp.edit { putString("drillFocus", value) }
+
     fun loadStats() = Stats(
         hands = sp.getInt("stats.hands", 0),
         decisions = sp.getInt("stats.decisions", 0),
